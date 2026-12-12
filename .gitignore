@@ -1,0 +1,21 @@
+node_modules/
+out/
+dist/
+release/
+*.log
+
+# Local env (Supabase URL + publishable key are fine to share, but keep env files local)
+.env
+.env.*
+!.env.example
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# Old scaffold folder
+New folder/
+
+# TypeScript incremental build info
+*.tsbuildinfo

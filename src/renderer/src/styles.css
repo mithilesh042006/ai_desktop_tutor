@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Overlay window: fully transparent, nothing selectable. */
+.overlay-body {
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  margin: 0;
+}
+
+@keyframes tutor-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(99 102 241 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgb(99 102 241 / 0);
+  }
+}
+
+.tutor-highlight {
+  animation: tutor-pulse 1.6s ease-in-out infinite;
+}
+
+.tutor-cursor {
+  transition:
+    left 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
