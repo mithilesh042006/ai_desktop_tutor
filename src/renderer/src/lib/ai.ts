@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import type { LearningLevel, LessonPlan, LessonStep, Screenshot, VerifyResult } from '@shared/types'
 import { supabase } from './supabase'
+import { blobToBase64 } from './voice'
 
 const ERRORS: Record<string, string> = {
   daily_limit_reached: 'You reached today’s AI request limit. Try again tomorrow.',
@@ -8,6 +9,7 @@ const ERRORS: Record<string, string> = {
   model_failed: 'The AI could not produce a usable answer. Try rephrasing.',
   unauthorized: 'Your sign-in expired. Please sign in again.',
   invalid_screenshot: 'The screenshot could not be sent.',
+  invalid_audio: 'The recording could not be sent (max 60 seconds).',
   server_not_configured: 'The AI backend is not configured yet.'
 }
 
@@ -46,6 +48,14 @@ export async function planLesson(question: string, level: LearningLevel, screens
   const data = await invoke<unknown>({ mode: 'plan', question, learning_level: level, screenshot: toWire(screenshot) })
   if (!isPlan(data)) throw new Error('The AI returned an unexpected lesson format.')
   return data
+}
+
+export async function transcribeAudio(blob: Blob, mimeType: string, seconds: number): Promise<string> {
+  const data = await invoke<{ text?: unknown }>({
+    mode: 'transcribe',
+    audio: { mime_type: mimeType.split(';')[0], data: await blobToBase64(blob), duration_seconds: seconds }
+  })
+  return typeof data?.text === 'string' ? data.text.trim() : ''
 }
 
 export interface LocateResult {

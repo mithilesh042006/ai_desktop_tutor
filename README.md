@@ -46,6 +46,9 @@ Main window (React)  ──IPC──▶  Electron main  ──▶  Overlay windo
 - **A step is complete only** after a vision check says so or you confirm it yourself ("I did it"). Every outcome is saved in `step_verifications`.
 - **Highlights below 50% confidence are not shown.** The tutor describes the target in words instead.
 - **Per-user daily AI limit.** Every model call is logged in `ai_usage`.
+- **Voice (push-to-talk):** click *Ask by voice*, speak (up to 60 s), click again. Gemini transcribes the audio, and the text lands in the question box so you can fix it before starting. The mic is on only while the red indicator shows, `Esc` cancels, and audio is never stored. Only the main window may use the microphone; every other permission is denied.
+- **Read steps aloud** uses the Windows voices built into the system (offline, no API cost). It's saved in `user_settings.voice_response_enabled`.
+- If the mic is blocked, enable *Windows Settings → Privacy & security → Microphone → Let desktop apps access your microphone*.
 
 ## Project layout
 

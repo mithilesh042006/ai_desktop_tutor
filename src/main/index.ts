@@ -1,4 +1,13 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, screen, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  screen,
+  session,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent
+} from 'electron'
 import { IPC } from '../shared/ipc'
 import type { OverlayState } from '../shared/types'
 import * as authStorage from './auth-storage'
@@ -68,8 +77,32 @@ function registerIpc() {
   })
 }
 
+/** Deny every permission except microphone (audio only) for the main window. */
+function registerPermissions() {
+  const s = session.defaultSession
+  s.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const isMain = !!mainWindow && wc.id === mainWindow.webContents.id
+    const audioOnly =
+      permission === 'media' &&
+      'mediaTypes' in details &&
+      Array.isArray(details.mediaTypes) &&
+      details.mediaTypes.length > 0 &&
+      details.mediaTypes.every((t) => t === 'audio')
+    const allowed = isMain && audioOnly && isAppUrl(details.requestingUrl)
+    if (!allowed) console.warn(`Denied permission "${permission}" for ${details.requestingUrl}`)
+    callback(allowed)
+  })
+  s.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
+    const isMain = !!mainWindow && !!wc && wc.id === mainWindow.webContents.id
+    return (
+      isMain && permission === 'media' && details.mediaType !== 'video' && isAppUrl(requestingOrigin)
+    )
+  })
+}
+
 app.whenReady().then(() => {
   registerIpc()
+  registerPermissions()
   mainWindow = createMainWindow()
   overlayWindow = createOverlayWindow()
   overlayWindow.webContents.on('did-finish-load', applyOverlay)

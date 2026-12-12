@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { LearningLevel } from '@shared/types'
 import { supabase } from '../lib/supabase'
-import { createSession, deleteSession, getLearningLevel, listSessions, setLearningLevel, type SessionRow } from '../lib/db'
+import { createSession, deleteSession, getSettings, listSessions, updateSettings, type SessionRow } from '../lib/db'
 import type { ActiveLesson } from '../App'
+import MicButton from './MicButton'
 import { Button, Card, ErrorNote } from './ui'
 
 const STATUS_STYLE: Record<SessionRow['status'], string> = {
@@ -23,6 +24,8 @@ export default function Dashboard({ user, onStart }: { user: User; onStart: (l: 
   const [question, setQuestion] = useState('')
   const [allowScreenshots, setAllowScreenshots] = useState(true)
   const [level, setLevel] = useState<LearningLevel>('beginner')
+  const [readAloud, setReadAloud] = useState(false)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [sessions, setSessions] = useState<SessionRow[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,8 +40,28 @@ export default function Dashboard({ user, onStart }: { user: User; onStart: (l: 
 
   useEffect(() => {
     refresh()
-    getLearningLevel().then(setLevel).catch(() => {})
+    getSettings()
+      .then((s) => {
+        setLevel(s.learning_level)
+        setReadAloud(s.voice_response_enabled)
+      })
+      .catch(() => {})
   }, [refresh])
+
+  function addTranscript(text: string) {
+    setQuestion((q) => (q.trim() ? `${q.trim()} ${text}` : text))
+    // Put focus back in the box so the learner can review/correct before starting.
+    requestAnimationFrame(() => textareaRef.current?.focus())
+  }
+
+  async function toggleReadAloud(on: boolean) {
+    setReadAloud(on)
+    try {
+      await updateSettings({ voice_response_enabled: on }, user.id)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
 
   async function start(e: FormEvent) {
     e.preventDefault()
@@ -48,7 +71,7 @@ export default function Dashboard({ user, onStart }: { user: User; onStart: (l: 
     setError(null)
     try {
       const session = await createSession(q)
-      onStart({ session, question: q, allowScreenshots })
+      onStart({ session, question: q, allowScreenshots, readAloud })
     } catch (err) {
       setError((err as Error).message)
       setBusy(false)
@@ -58,7 +81,7 @@ export default function Dashboard({ user, onStart }: { user: User; onStart: (l: 
   async function changeLevel(l: LearningLevel) {
     setLevel(l)
     try {
-      await setLearningLevel(l, user.id)
+      await updateSettings({ learning_level: l }, user.id)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -92,14 +115,16 @@ export default function Dashboard({ user, onStart }: { user: User; onStart: (l: 
             What do you want to learn in VS Code?
           </label>
           <textarea
+            ref={textareaRef}
             id="q"
             rows={3}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             maxLength={2000}
-            placeholder="e.g. How do I open the integrated terminal?"
+            placeholder="Type or use “Ask by voice”, e.g. How do I open the integrated terminal?"
             className="w-full resize-none rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
           />
+          <MicButton onTranscript={addTranscript} disabled={busy} />
           <div className="flex flex-wrap gap-1.5">
             {EXAMPLES.map((ex) => (
               <button
@@ -125,6 +150,10 @@ export default function Dashboard({ user, onStart }: { user: User; onStart: (l: 
                 <option value="intermediate">Intermediate</option>
                 <option value="advanced">Advanced</option>
               </select>
+            </label>
+            <label className="flex items-center gap-2 text-slate-600">
+              <input type="checkbox" checked={readAloud} onChange={(e) => toggleReadAloud(e.target.checked)} />
+              Read steps aloud
             </label>
           </div>
 

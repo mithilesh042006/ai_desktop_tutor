@@ -6,13 +6,14 @@ import {
   bumpProgress,
   completeLesson,
   endSession,
-  getLearningLevel,
+  getSettings,
   logEvent,
   recordVerification,
   saveLesson,
   setStepStatus,
   type StepRow
 } from '../lib/db'
+import { speak, stopSpeaking } from '../lib/voice'
 import { Button, Card, ErrorNote } from './ui'
 
 /** Below this the highlight is not shown: better no pointer than a wrong one. */
@@ -30,7 +31,7 @@ const TONE: Record<Feedback['tone'], string> = {
 }
 
 export default function Workspace({ lesson, onExit }: { lesson: ActiveLesson; onExit: () => void }) {
-  const { session, question, allowScreenshots } = lesson
+  const { session, question, allowScreenshots, readAloud } = lesson
   const [phase, setPhase] = useState<Phase>('planning')
   const [plan, setPlan] = useState<LessonPlan | null>(null)
   const [rows, setRows] = useState<StepRow[]>([])
@@ -52,7 +53,7 @@ export default function Workspace({ lesson, onExit }: { lesson: ActiveLesson; on
     started.current = true
     ;(async () => {
       try {
-        const level = await getLearningLevel()
+        const level = (await getSettings()).learning_level
         let shot: Screenshot | null = null
         if (allowScreenshots) shot = await window.tutor.captureScreen()
         const p = await planLesson(question, level, shot)
@@ -90,7 +91,28 @@ export default function Workspace({ lesson, onExit }: { lesson: ActiveLesson; on
   }, [phase, step, plan, idx, highlight])
 
   useEffect(() => window.tutor.overlay.onVisibility(setOverlayOn), [])
-  useEffect(() => () => window.tutor.overlay.update(null), [])
+  useEffect(
+    () => () => {
+      window.tutor.overlay.update(null)
+      stopSpeaking()
+    },
+    []
+  )
+
+  // --- Read aloud: each new step, and AI feedback --------------------------
+  useEffect(() => {
+    if (readAloud && phase === 'active' && step) speak(`Step ${idx + 1}. ${step.instruction}`)
+  }, [readAloud, phase, step, idx])
+
+  useEffect(() => {
+    if (readAloud && feedback && feedback.tone !== 'success') {
+      speak([feedback.text, feedback.hint].filter(Boolean).join(' '))
+    }
+  }, [readAloud, feedback])
+
+  useEffect(() => {
+    if (readAloud && phase === 'finished') speak('Lesson complete. Well done!')
+  }, [readAloud, phase])
 
   // --- Actions --------------------------------------------------------------
   async function advance(status: 'completed' | 'skipped') {
@@ -249,7 +271,20 @@ export default function Workspace({ lesson, onExit }: { lesson: ActiveLesson; on
               <p className="text-xs font-medium text-indigo-600">
                 Step {idx + 1} of {plan.steps.length}
               </p>
-              <h2 className="text-base font-semibold">{step.title}</h2>
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="text-base font-semibold">{step.title}</h2>
+                <button
+                  type="button"
+                  onClick={() => speak(`${step.instruction} ${step.explanation}`)}
+                  aria-label="Read this step aloud"
+                  title="Read aloud"
+                  className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </div>
             </div>
             <p className="text-sm">{step.instruction}</p>
             <p className="rounded-md bg-slate-50 p-2 text-sm text-slate-600">

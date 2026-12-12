@@ -22,13 +22,20 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data
 }
 
-export async function getLearningLevel(): Promise<LearningLevel> {
-  const res = await supabase.from('user_settings').select('learning_level').maybeSingle()
-  return (res.data?.learning_level as LearningLevel | undefined) ?? 'beginner'
+export interface Settings {
+  learning_level: LearningLevel
+  voice_response_enabled: boolean
 }
 
-export async function setLearningLevel(level: LearningLevel, userId: string) {
-  check(await supabase.from('user_settings').update({ learning_level: level }).eq('user_id', userId))
+const DEFAULT_SETTINGS: Settings = { learning_level: 'beginner', voice_response_enabled: false }
+
+export async function getSettings(): Promise<Settings> {
+  const res = await supabase.from('user_settings').select('learning_level, voice_response_enabled').maybeSingle()
+  return { ...DEFAULT_SETTINGS, ...(res.data as Partial<Settings> | null) }
+}
+
+export async function updateSettings(patch: Partial<Settings>, userId: string) {
+  check(await supabase.from('user_settings').update(patch).eq('user_id', userId))
 }
 
 export async function listSessions(): Promise<SessionRow[]> {

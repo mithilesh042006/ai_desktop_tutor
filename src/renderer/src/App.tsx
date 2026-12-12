@@ -10,6 +10,7 @@ export interface ActiveLesson {
   session: SessionRow
   question: string
   allowScreenshots: boolean
+  readAloud: boolean
 }
 
 export default function App() {
